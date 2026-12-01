@@ -13,7 +13,7 @@ import tempfile
 
 
 _AGENT_NAME = "scientific-extraction-expert.md"
-_AGENT_SHA256 = "0a229d51e04f9a905b8e9139de8634ebef50deb7b13abcc44b3cd7a676fe627c"
+_AGENT_SHA256 = "3c012882c1a111124e004c83c4b4d05cb74e7048838fb49c76c338830a9935be"
 _FRONTMATTER = re.compile(r"\A---\s*\n(?P<body>.*?)\n---\s*\n", re.DOTALL)
 
 

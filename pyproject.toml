@@ -19,6 +19,7 @@ scientific_extraction_harness = ["agents/*.md"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+mcp = ["mcp>=1.20,<2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

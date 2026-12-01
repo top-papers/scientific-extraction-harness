@@ -16,6 +16,9 @@ from .pipeline import run_extract
 from .review import ReviewStore, ReviewEvent
 from .expert_app import create_server
 from .opencode_bootstrap import install_bundled_agent
+from .papers.contracts import DEFAULT_LIMIT, SearchRequest
+from .papers.download import download_paper
+from .papers.search import available_sources, search_papers
 from .tutorial import check_environment, render_tutorial_text
 
 
@@ -171,6 +174,33 @@ def _evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _papers_search(args: argparse.Namespace) -> int:
+    sources = tuple(name.strip() for name in args.sources.split(",")) if args.sources is not None else None
+    request = SearchRequest(
+        query=args.query, keywords=tuple(args.keyword or ()), sources=sources, limit=args.limit,
+    )
+    result = search_papers(request)
+    _write_json(result.to_dict(), None)
+    return 1 if result.status == "failed" else 0
+
+
+def _papers_download(args: argparse.Namespace) -> int:
+    result = download_paper(args.ref, Path.cwd())
+    _write_json(result.to_dict(), None)
+    return 0 if result.status in ("downloaded", "cached") else 1
+
+
+def _papers_mcp(_args: argparse.Namespace) -> int:
+    try:
+        from .papers.mcp_server import create_server
+    except ModuleNotFoundError as error:
+        if error.name != "mcp":
+            raise
+        raise ValueError("Установите сервер MCP командой pip install -e '.[mcp]'.") from None
+    create_server(Path.cwd()).run(transport="stdio")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scientific-extraction-harness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -220,6 +250,23 @@ def _parser() -> argparse.ArgumentParser:
     evaluation.add_argument("predictions", type=Path)
     evaluation.add_argument("--output")
     evaluation.set_defaults(handler=_evaluate)
+
+    papers = sub.add_parser("papers", help="работа с научными публикациями")
+    paper_commands = papers.add_subparsers(dest="paper_command", required=True)
+    search = paper_commands.add_parser("search", help="найти научные публикации и вывести JSON")
+    terms = search.add_mutually_exclusive_group(required=True)
+    terms.add_argument("--query", help="поисковая фраза")
+    terms.add_argument("--keyword", action="append", help="ключевое слово или фраза, можно повторять")
+    search.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="общий лимит уникальных статей (1–50)")
+    search.add_argument("--sources", help=f"источники через запятую. Доступны {', '.join(available_sources())}")
+    search.set_defaults(handler=_papers_search)
+
+    download = paper_commands.add_parser("download", help="скачать выбранный открытый PDF")
+    download.add_argument("--ref", required=True, help="значение download_ref из поиска")
+    download.set_defaults(handler=_papers_download)
+
+    mcp = paper_commands.add_parser("mcp", help="запустить локальный MCP-сервер поверх stdio")
+    mcp.set_defaults(handler=_papers_mcp)
     return parser
 
 
